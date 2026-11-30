@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lab 08 · Addie Manh Dung Nguyen</title>
+  <link href="../style.css" rel="stylesheet" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="../index.html">Addie Manh Dung Nguyen</a>
+    <nav>
+      <a href="../index.html">Home</a>
+      <a href="../index.html#labs">Labs</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="entry">
+    <div class="wrap wrap-narrow">
+      <p class="kicker">Lab 08 · November 2026</p>
+      <h1>The Weights Pick the Winner: Siting a New Hospital Near Campus</h1>
+
+      <h2>The question</h2>
+      <p>
+        Which of 69 candidate sites near campus is the best place for a new hospital, and does the answer change
+        with the weights I give to distance from existing hospitals, access to main roads and homes nearby? I
+        also looked at what changes when the question becomes five hospitals instead of one.
+      </p>
+
+      <h2>The data</h2>
+      <ul>
+        <li>
+          <strong>Four layers.</strong> <code>LAB07_simplified_sites.gpkg</code> holds four layers in EPSG:32651,
+          in metres, covering a 10 km square around campus: <code>candidates</code> (69 possible sites),
+          <code>hospitals</code> (the 25 existing hospitals and clinics), <code>main_roads</code> (1,712 trunk,
+          primary and secondary road segments) and <code>homes</code> (127 residential compounds).
+        </li>
+        <li>
+          <strong>Where the candidates come from.</strong> They come from a rule, not a property listing. The
+          rule starts with an 800 m grid of points, then removes points on water or buildings, points far from a
+          street, and points within 1,100 m of an existing hospital. Per the lab brief, that last number does
+          most of the work: at 1,800 m only 33 sites would survive, and at 700 m there would be 103.
+        </li>
+        <li>
+          <strong>Three scores per site.</strong> Each candidate already carries three scores from 0 (bad) to 100
+          (good). <code>s_hosp</code> rewards distance from the nearest existing hospital: 1,100 m scores 0, and
+          3,000 m or more scores 100. <code>s_road</code> rewards being close to a main road but not on top of
+          it: 50 to 300 m scores 100. <code>s_cov</code> rewards homes nearby: <code>cov_pct</code>, the share of
+          all floor area within 1 km, is rescaled so the best site (36.9%) scores 100.
+        </li>
+        <li>
+          <strong>Floor area stands in for people.</strong> <code>homes</code> has <code>floor_m2</code>, the
+          residential floor area, which the lab uses as a stand-in for how many people live in each compound.
+          The hospitals and roads come from OpenStreetMap (© OpenStreetMap contributors), retrieved 21
+          September 2026.
+        </li>
+      </ul>
+
+      <h2>What I did</h2>
+      <p>
+        I used QGIS 3.44 LTR and saved the project as <code>lab08.qgz</code>. I styled <code>homes</code> by
+        size from <code>floor_m2</code>, <code>hospitals</code> as red crosses and <code>candidates</code> as
+        small grey dots. To count the candidates that serve anyone, I selected by expression
+        <code>"cov_pct" &gt; 0</code>.
+      </p>
+      <p>
+        <strong>Three formulas.</strong> Each one is a weighted sum, and I made each as a new field in the Field
+        Calculator. The weights add up to 1 and are not in the data.
+      </p>
+      <ul>
+        <li><code>score_a</code>, coverage first: <code>0.3 * "s_hosp" + 0.2 * "s_road" + 0.5 * "s_cov"</code></li>
+        <li><code>score_b</code>, access first: <code>0.2 * "s_hosp" + 0.6 * "s_road" + 0.2 * "s_cov"</code></li>
+        <li><code>score_raw</code>, coverage first but with the raw percentage: <code>0.3 * "s_hosp" + 0.2 * "s_road" + 0.5 * "cov_pct"</code></li>
+      </ul>
+      <p>
+        I sorted each field from highest to lowest and read the top rows. For score_a I also styled the
+        candidates by their score and took a screenshot of the map.
+      </p>
+      <p>
+        <strong>Five hospitals at once.</strong> Choosing five sites from 69 means checking 11,238,513 sets, so
+        the lab uses a heuristic, simulated annealing. I did not run it myself. The lab gave me the results of six
+        runs with six different random seeds, each minimising the average distance from homes (weighted by floor
+        area) to the nearest of five sites. I read the table and compared the runs.
+      </p>
+
+      <h2>The screenshots</h2>
+      <p class="method-note">
+        Both screenshots use the sites file and OpenStreetMap data, which carry © OpenStreetMap contributors.
+        They show compounds and sites, not people.
+      </p>
+
+      <figure>
+        <!-- EDIT: export the two screenshots and save them as these filenames in the labs folder. -->
+        <img alt="Map of the 69 candidate sites coloured by score_a from pale to red, over homes drawn as green circles sized by floor area and existing hospitals drawn as crosses. Homes cluster near the centre." src="fig1-score-a-map.png" />
+        <figcaption>
+          <strong>Figure 1.</strong> Candidate sites ranked by <code>score_a</code>. Weights 0.3 / 0.2 / 0.5
+          (hospital / road / coverage). Homes are sized by floor area, and the existing hospitals are the
+          crosses. EPSG:32651. © OpenStreetMap contributors.
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img alt="The candidates attribute table sorted by score_b from highest to lowest, with S50 in first place and S51 in second." src="fig2-score-b-table.png" />
+        <figcaption>
+          <strong>Figure 2.</strong> Candidates table sorted by <code>score_b</code>, highest first. Weights
+          0.2 / 0.6 / 0.2 (hospital / road / coverage).
+        </figcaption>
+      </figure>
+
+      <h2>Results</h2>
+      <p class="frame-line">
+        The winner depends on the weights. Coverage-first weights (0.3 / 0.2 / 0.5) put S51 first with 73.69,
+        ahead of S50 at 70.47. Access-first weights (0.2 / 0.6 / 0.2) put S50 first at 82.88, ahead of S51 at
+        82.46. With the raw coverage percentage instead of the 0–100 score, seven sites tie at the top, and
+        none of them has a home within 1 km.
+      </p>
+
+      <h3>Answers to the lab questions</h3>
+      <div class="table-wrap">
+        <table class="sensitivity-table">
+          <thead>
+            <tr><th>Question</th><th>Answer</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Q1. How many of the 69 candidates have any homes within 1 km?</td>
+              <td>17.</td>
+            </tr>
+            <tr>
+              <td>Q2. Which two sites come top under <code>score_a</code>?</td>
+              <td>S51 (73.687), then S50 (70.472).</td>
+            </tr>
+            <tr>
+              <td>Q3. Which two sites come top under <code>score_b</code>? Did the winner change?</td>
+              <td>
+                S50 (82.88) ahead of S51 (82.46). Yes, the winner changed: S51 won under score_a and S50 wins
+                under score_b.
+              </td>
+            </tr>
+            <tr>
+              <td>Q4. What happens at the top under <code>score_raw</code>, and what do those sites have in common?</td>
+              <td>
+                Seven sites tie at 50.00. All of them have <code>cov_pct</code> = 0, so none has any homes
+                within 1 km.
+              </td>
+            </tr>
+            <tr>
+              <td>Q5. Which site is chosen in every run? Which two appear in four? How much worse is the worst run than the best?</td>
+              <td>
+                S51 is chosen in every run. S44 and S60 each appear in four. The worst run (987.1 m) is
+                17.75% worse than the best (838.3 m).
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Three-quarters of the candidates serve nobody</h3>
+      <p>
+        Only 17 of the 69 candidates have any homes within 1 km, so 52 of them (75%) serve nobody at that
+        distance. The grid was built to find buildable land, and buildable land is not the same as land near
+        people.
+      </p>
+
+      <h3>A weight nobody prints picks the winner</h3>
+      <div class="table-wrap">
+        <table class="sensitivity-table">
+          <thead>
+            <tr><th>Formula</th><th>Weights (hospital / road / coverage)</th><th>First</th><th>Second</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>score_a</td><td>0.3 / 0.2 / 0.5</td><td>S51 (73.69)</td><td>S50 (70.47)</td></tr>
+            <tr><td>score_b</td><td>0.2 / 0.6 / 0.2</td><td>S50 (82.88)</td><td>S51 (82.46)</td></tr>
+            <tr><td>score_raw</td><td>0.3 / 0.2 / 0.5, raw coverage</td><td colspan="2">Seven sites tied at 50.00</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        S50 and S51 are next-door grid points that trade off against each other. Per the lab brief, S51 has more
+        homes nearby and S50 is farther from an existing hospital. Under score_a, S51 leads by 3.2 points. Under
+        score_b, S50 leads by 0.42. Neither formula is wrong. A final map would show one winning site and almost
+        never the weights that made it win.
+      </p>
+
+      <h3>Putting things on one scale is a decision too</h3>
+      <p>
+        The weights for score_raw are the same as score_a, but the answer is completely different. The raw
+        <code>cov_pct</code> only goes up to 36.9, so coverage can add at most about 18 points, while hospital
+        distance and road access can add up to 50. The "coverage-first" formula ended up ignoring coverage. The
+        tied winners are sites far from hospitals and near roads that serve nobody. The weights still said 0.5,
+        but the scale overruled them. This means a weighted overlay has two layers of choice: the weights, and
+        how each criterion was turned into a score before the weights touched it.
+      </p>
+
+      <h3>Five hospitals: report the spread</h3>
+      <div class="table-wrap">
+        <table class="sensitivity-table">
+          <thead>
+            <tr><th>Seed</th><th>The five sites chosen</th><th>Average distance</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>0</td><td>S44, S46, S51, S55, S68</td><td>958.8 m</td></tr>
+            <tr><td>1</td><td>S34, S44, S51, S60, S65</td><td>916.9 m</td></tr>
+            <tr><td>2</td><td>S44, S49, S50, S51, S60</td><td>838.3 m</td></tr>
+            <tr><td>3</td><td>S42, S51, S56, S60, S65</td><td>971.4 m</td></tr>
+            <tr><td>4</td><td>S43, S44, S47, S51, S60</td><td>890.3 m</td></tr>
+            <tr><td>5</td><td>S32, S47, S51, S56, S64</td><td>987.1 m</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Six runs gave six different answers, from identical data and identical code. S51 is the only site chosen
+        every time, which is worth saying. The other four sites in each set are not settled. The lab brief adds
+        that a slower cooling schedule from seed 0 reaches 810.5 m, better than all six runs. More effort found a
+        better answer, but it still cannot say how much better the true best is, because finding that would mean
+        checking all 11 million sets. The honest report names the method, the seeds and the spread, and says that
+        the true best was never computed.
+      </p>
+
+      <h2>Written reflection</h2>
+      <p>
+        I would defend the coverage-first weights (0.3 / 0.2 / 0.5) to the district health bureau. A hospital
+        exists to be near people, and a site near a main road that has no homes within 1 km serves nobody
+        however quickly an ambulance leaves it. I would still show S50 beside S51, because a change of weights
+        swaps them by 0.42 points, and I would say which weights produced the winner.
+      </p>
+      <p>
+        The 1,100 m rule decided a lot before I chose any weight. It removed every point near an existing
+        hospital, and the grid also removed points on buildings, so the dense areas with little empty land have
+        few candidates close by. Only 17 of the 69 sites have any homes within 1 km. Residents of those dense
+        areas, and anyone just outside the 1,100 m ring of an existing hospital, may be badly served by the
+        result, and no weights could fix that, because the model could not choose a site that was never on the
+        list.
+      </p>
+
+      <h2>Limitations and AI use</h2>
+      <div class="limits">
+        <p>
+          I tried only two sets of sensible weights and one change of scale, and the 0–100 scoring rules (the
+          3 km cap, the 50 to 300 m road band, the rescaling of coverage to 36.9%) were given to me, not tested.
+          S50 and S51 are neighbouring grid points, so calling one of them the winner says little about the
+          land in between. I did not run simulated annealing myself. The six-run table, the 810.5 m result and
+          the 33 and 103 site counts come from the lab brief. The candidate list, the 1,100 m rule and the
+          choice of trunk, primary and secondary roads as ambulance routes are all decisions I did not make and
+          did not test. Floor area stands in for people, so a compound with a lot of floor area counts for more
+          whatever its size of household. The distance fields come precomputed in the file, and I did not check
+          how they were measured. OpenStreetMap shows only what its contributors have mapped.
+        </p>
+        <p>
+          The screenshots carry © OpenStreetMap contributors and show compounds and sites, not individuals.
+        </p>
+        <p>
+          <strong>AI use:</strong> I used Claude to help organize my results into this entry and to check the
+          arithmetic. I checked the numbers against my QGIS results and the lab instructions. The analysis and
+          interpretation are my own.
+          <!-- EDIT: make this line match what you actually used AI for and how you checked it. -->
+        </p>
+      </div>
+
+      <a class="back" href="../index.html#labs">← Back to all labs</a>
+    </div>
+  </article>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap wrap-narrow">
+    <p>Addie Manh Dung Nguyen · SOCS-SHU 205 · NYU Shanghai · Fall 2026</p>
+  </div>
+</footer>
+
+<style>
+  .sensitivity-table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  .sensitivity-table th {
+    text-align: left; background: #b24c35; color: #fff; font-weight: 700;
+    padding: 0.75rem 1rem; border-bottom: 1px solid #d8d2c6;
+  }
+  .sensitivity-table td {
+    padding: 0.75rem 1rem; border-bottom: 1px solid #e2ded4;
+    vertical-align: top; line-height: 1.45;
+  }
+  .method-note { color: #444; margin: 0.5rem 0 1rem; }
+  .table-wrap { overflow-x: auto; }
+  .frame-line {
+    background: #f4f1ea; border-left: 4px solid #b24c35;
+    padding: 0.85rem 1.1rem; margin: 1rem 0 1.25rem; line-height: 1.5;
+  }
+  .entry figure img { max-width: 100%; height: auto; }
+  .pair { display: flex; gap: 1rem; flex-wrap: wrap; }
+  .pair img { flex: 1 1 280px; min-width: 0; width: 100%; height: auto; border: 1px solid #ddd; }
+</style>
+</body>
+</html>
